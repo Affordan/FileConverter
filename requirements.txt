@@ -1,0 +1,9 @@
+# GUI 库 (Tkinter自带，无需安装)
+# Windows COM 自动化
+comtypes
+# 图像处理（用于JPG/PNG转PDF排版，以及视频帧处理）
+Pillow
+# 视频处理（用于提取视频帧）
+opencv-python
+# 进度条展示 (可选，在打包时PyInstaller会包含)
+tqdm

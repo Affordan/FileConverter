@@ -1,0 +1,20 @@
+convertTools/
+│
+├── src/
+│   ├── modules/                  # 核心功能模块
+│   │   ├── __init__.py
+│   │   ├── pptx_module.py        # 1. PPTX转PDF模块 (依赖COM)
+│   │   ├── image_module.py       # 2. 图像转PDF、排版模块 (依赖Pillow)
+│   │   ├── word_module.py        # 3. Word转PDF模块 (依赖COM)
+│   │   ├── video_fingerprint.py  # 4. 电影指纹模块 (核心算法)
+│   │
+│   ├── utils/                    # 辅助工具和通用函数
+│   │   └── com_interface.py      # COM接口封装 (如启动/退出Office)
+│   │
+│   └── main_gui.py               # GUI 主界面和逻辑控制
+│
+├── assets/                       # 图标、配置等资源
+│   └── icon.ico
+│
+├── requirements.txt              # 依赖库列表
+└── build_exe.bat                 # PyInstaller 封装脚本
