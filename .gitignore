@@ -1,0 +1,35 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+*.whl
+*.spec
+
+# PyInstaller
+#  Usually these files are written by PyInstaller and shouldn't be committed
+*.manifest
+*.log
+warn-*.txt
+
+# VS Code / IDE
+.vscode/
+.idea/
+
+# virtualenv
+venv/
+env/
+.venv/
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# executables
+*.exe
