@@ -20,7 +20,7 @@ except ImportError:
 
 # 导入我们的功能模块
 try:
-    from modules import pptx_module, word_module, image_module, video_fingerprint, pdf_tools, audio_module, batch_rename, text_module
+    from modules import pptx_module, word_module, image_module, video_fingerprint, video_fingerprint_enhanced, pdf_tools, audio_module, batch_rename, text_module, creative_tools, image_effects, file_analyzer
     from utils.com_interface import OfficeApp
     from gui_callbacks import setup_callbacks
 except ImportError:
@@ -87,6 +87,26 @@ class ConvertToolsApp(tk.Tk):
         self.text_tab = ttk.Frame(self.notebook, padding="10")
         self.notebook.add(self.text_tab, text='文本处理')
         self.create_text_tab()
+        
+        # 8. 增强视频指纹标签页
+        self.enhanced_video_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.enhanced_video_tab, text='视频指纹+')
+        self.create_enhanced_video_tab()
+        
+        # 9. 创意工具标签页
+        self.creative_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.creative_tab, text='创意工具')
+        self.create_creative_tab()
+        
+        # 10. 图像效果标签页
+        self.effects_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.effects_tab, text='图像效果')
+        self.create_effects_tab()
+        
+        # 11. 文件分析标签页
+        self.analyzer_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.analyzer_tab, text='文件分析')
+        self.create_analyzer_tab()
         
         self.notebook.pack(expand=True, fill='both', padx=5, pady=5)
         
@@ -806,6 +826,299 @@ class ConvertToolsApp(tk.Tk):
         self.text_merge_status.pack(anchor='w', pady=(10, 0))
         
         text_notebook.pack(expand=True, fill='both')
+
+    # --- 8. 增强视频指纹标签页 ---
+    def create_enhanced_video_tab(self):
+        frame = self.enhanced_video_tab
+        
+        ttk.Label(frame, text="增强版视频指纹生成器 - 支持多种指纹类型").pack(pady=5, anchor='w')
+        
+        # 输入输出设置
+        top_frame = ttk.Frame(frame)
+        top_frame.pack(fill='x', pady=5)
+        
+        in_frame = ttk.Frame(top_frame)
+        in_frame.pack(fill='x', pady=5)
+        ttk.Label(in_frame, text="视频文件:", width=10).pack(side='left', anchor='w')
+        self.enhanced_video_in_entry = ttk.Entry(in_frame)
+        self.enhanced_video_in_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(in_frame, text="选择...", command=self.select_enhanced_video_in).pack(side='left')
+        
+        out_frame = ttk.Frame(top_frame)
+        out_frame.pack(fill='x', pady=5)
+        ttk.Label(out_frame, text="输出图像:", width=10).pack(side='left', anchor='w')
+        self.enhanced_video_out_entry = ttk.Entry(out_frame)
+        self.enhanced_video_out_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(out_frame, text="保存为...", command=self.select_enhanced_video_out).pack(side='left')
+        
+        # 指纹类型选择
+        type_frame = ttk.Frame(top_frame)
+        type_frame.pack(fill='x', pady=5)
+        ttk.Label(type_frame, text="指纹类型:", width=10).pack(side='left', anchor='w')
+        self.enhanced_video_type = ttk.Combobox(type_frame, values=[
+            "时间轴指纹", "网格缩略图", "波形可视化", "颜色直方图", "运动模糊效果"
+        ], state="readonly", width=20)
+        self.enhanced_video_type.set("时间轴指纹")
+        self.enhanced_video_type.pack(side='left', padx=5)
+        
+        # 采样率设置
+        sample_frame = ttk.Frame(top_frame)
+        sample_frame.pack(fill='x', pady=5)
+        ttk.Label(sample_frame, text="采样率:", width=10).pack(side='left', anchor='w')
+        self.enhanced_video_sample_rate = ttk.Entry(sample_frame, width=10)
+        self.enhanced_video_sample_rate.insert(0, "1.0")
+        self.enhanced_video_sample_rate.pack(side='left', padx=5)
+        ttk.Label(sample_frame, text="(Hz)").pack(side='left', anchor='w')
+        
+        # 网格大小设置（仅网格缩略图类型）
+        grid_frame = ttk.Frame(top_frame)
+        grid_frame.pack(fill='x', pady=5)
+        ttk.Label(grid_frame, text="网格大小:", width=10).pack(side='left', anchor='w')
+        self.enhanced_video_grid_cols = ttk.Entry(grid_frame, width=5)
+        self.enhanced_video_grid_cols.insert(0, "5")
+        self.enhanced_video_grid_cols.pack(side='left', padx=2)
+        ttk.Label(grid_frame, text="x").pack(side='left')
+        self.enhanced_video_grid_rows = ttk.Entry(grid_frame, width=5)
+        self.enhanced_video_grid_rows.insert(0, "5")
+        self.enhanced_video_grid_rows.pack(side='left', padx=2)
+        
+        # 开始按钮
+        self.enhanced_video_btn = ttk.Button(top_frame, text="生成指纹", command=self.start_enhanced_video_task)
+        self.enhanced_video_btn.pack(pady=10)
+        
+        # 底部状态和预览
+        bottom_frame = ttk.Frame(frame)
+        bottom_frame.pack(fill='both', expand=True)
+        
+        # 状态栏
+        status_frame = ttk.Frame(bottom_frame)
+        status_frame.pack(fill='x', pady=(10, 0), side='bottom')
+        self.enhanced_video_progress = ttk.Progressbar(status_frame, orient='horizontal', mode='determinate')
+        self.enhanced_video_progress.pack(fill='x')
+        self.enhanced_video_status = ttk.Label(status_frame, text="就绪...")
+        self.enhanced_video_status.pack(anchor='w', pady=(5, 0))
+        
+        # 预览区域
+        self.enhanced_video_preview_label = tk.Label(bottom_frame, bg="black", text="预览区域", fg="grey")
+        self.enhanced_video_preview_label.pack(fill='both', expand=True)
+    
+    # --- 9. 创意工具标签页 ---
+    def create_creative_tab(self):
+        frame = self.creative_tab
+        
+        # 创建子标签页
+        creative_notebook = ttk.Notebook(frame)
+        
+        # ASCII艺术子标签页
+        ascii_frame = ttk.Frame(creative_notebook, padding="10")
+        creative_notebook.add(ascii_frame, text='ASCII艺术')
+        
+        ttk.Label(ascii_frame, text="将图像转换为ASCII艺术文本").pack(anchor='w', pady=5)
+        
+        ascii_input_frame = ttk.Frame(ascii_frame)
+        ascii_input_frame.pack(fill='x', pady=5)
+        ttk.Label(ascii_input_frame, text="图像文件:").pack(side='left')
+        self.ascii_input_entry = ttk.Entry(ascii_input_frame)
+        self.ascii_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(ascii_input_frame, text="选择...", command=self.select_ascii_input).pack(side='left')
+        
+        ascii_output_frame = ttk.Frame(ascii_frame)
+        ascii_output_frame.pack(fill='x', pady=5)
+        ttk.Label(ascii_output_frame, text="输出文件:").pack(side='left')
+        self.ascii_output_entry = ttk.Entry(ascii_output_frame)
+        self.ascii_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(ascii_output_frame, text="保存为...", command=self.select_ascii_output).pack(side='left')
+        
+        ascii_options_frame = ttk.Frame(ascii_frame)
+        ascii_options_frame.pack(fill='x', pady=5)
+        ttk.Label(ascii_options_frame, text="宽度:").pack(side='left')
+        self.ascii_width = ttk.Entry(ascii_options_frame, width=10)
+        self.ascii_width.insert(0, "100")
+        self.ascii_width.pack(side='left', padx=5)
+        
+        self.ascii_btn = ttk.Button(ascii_frame, text="生成ASCII艺术", command=self.start_ascii_art)
+        self.ascii_btn.pack(pady=10)
+        
+        self.ascii_status = ttk.Label(ascii_frame, text="就绪...")
+        self.ascii_status.pack(anchor='w', pady=(10, 0))
+        
+        # 照片马赛克子标签页
+        mosaic_frame = ttk.Frame(creative_notebook, padding="10")
+        creative_notebook.add(mosaic_frame, text='照片马赛克')
+        
+        ttk.Label(mosaic_frame, text="创建照片马赛克效果").pack(anchor='w', pady=5)
+        
+        list_frame = ttk.Frame(mosaic_frame)
+        list_frame.pack(fill='both', expand=True, pady=5)
+        
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL)
+        self.mosaic_listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=10, yscrollcommand=scrollbar.set)
+        scrollbar.config(command=self.mosaic_listbox.yview)
+        
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.mosaic_listbox.pack(side=tk.LEFT, fill='both', expand=True)
+        
+        mosaic_btn_frame = ttk.Frame(mosaic_frame)
+        mosaic_btn_frame.pack(fill='x', pady=5)
+        ttk.Button(mosaic_btn_frame, text="添加图像", command=self.add_mosaic_images).pack(side='left', padx=(0, 5))
+        ttk.Button(mosaic_btn_frame, text="清空列表", command=lambda: self.mosaic_listbox.delete(0, tk.END)).pack(side='left', padx=5)
+        
+        mosaic_output_frame = ttk.Frame(mosaic_frame)
+        mosaic_output_frame.pack(fill='x', pady=5)
+        ttk.Label(mosaic_output_frame, text="输出文件:").pack(side='left')
+        self.mosaic_output_entry = ttk.Entry(mosaic_output_frame)
+        self.mosaic_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(mosaic_output_frame, text="保存为...", command=self.select_mosaic_output).pack(side='left')
+        
+        mosaic_options_frame = ttk.Frame(mosaic_frame)
+        mosaic_options_frame.pack(fill='x', pady=5)
+        ttk.Label(mosaic_options_frame, text="网格:").pack(side='left')
+        self.mosaic_cols = ttk.Entry(mosaic_options_frame, width=5)
+        self.mosaic_cols.insert(0, "5")
+        self.mosaic_cols.pack(side='left', padx=2)
+        ttk.Label(mosaic_options_frame, text="x").pack(side='left')
+        self.mosaic_rows = ttk.Entry(mosaic_options_frame, width=5)
+        self.mosaic_rows.insert(0, "5")
+        self.mosaic_rows.pack(side='left', padx=2)
+        
+        self.mosaic_btn = ttk.Button(mosaic_frame, text="创建马赛克", command=self.start_mosaic)
+        self.mosaic_btn.pack(pady=10)
+        
+        self.mosaic_status = ttk.Label(mosaic_frame, text="就绪...")
+        self.mosaic_status.pack(anchor='w', pady=(10, 0))
+        
+        # 涂色书页面子标签页
+        coloring_frame = ttk.Frame(creative_notebook, padding="10")
+        creative_notebook.add(coloring_frame, text='涂色书')
+        
+        ttk.Label(coloring_frame, text="创建涂色书页面（线条画）").pack(anchor='w', pady=5)
+        
+        coloring_input_frame = ttk.Frame(coloring_frame)
+        coloring_input_frame.pack(fill='x', pady=5)
+        ttk.Label(coloring_input_frame, text="图像文件:").pack(side='left')
+        self.coloring_input_entry = ttk.Entry(coloring_input_frame)
+        self.coloring_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(coloring_input_frame, text="选择...", command=self.select_coloring_input).pack(side='left')
+        
+        coloring_output_frame = ttk.Frame(coloring_frame)
+        coloring_output_frame.pack(fill='x', pady=5)
+        ttk.Label(coloring_output_frame, text="输出文件:").pack(side='left')
+        self.coloring_output_entry = ttk.Entry(coloring_output_frame)
+        self.coloring_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(coloring_output_frame, text="保存为...", command=self.select_coloring_output).pack(side='left')
+        
+        coloring_options_frame = ttk.Frame(coloring_frame)
+        coloring_options_frame.pack(fill='x', pady=5)
+        ttk.Label(coloring_options_frame, text="边缘阈值:").pack(side='left')
+        self.coloring_threshold = ttk.Entry(coloring_options_frame, width=10)
+        self.coloring_threshold.insert(0, "30")
+        self.coloring_threshold.pack(side='left', padx=5)
+        
+        self.coloring_btn = ttk.Button(coloring_frame, text="创建涂色页", command=self.start_coloring_page)
+        self.coloring_btn.pack(pady=10)
+        
+        self.coloring_status = ttk.Label(coloring_frame, text="就绪...")
+        self.coloring_status.pack(anchor='w', pady=(10, 0))
+        
+        creative_notebook.pack(expand=True, fill='both')
+    
+    # --- 10. 图像效果标签页 ---
+    def create_effects_tab(self):
+        frame = self.effects_tab
+        
+        ttk.Label(frame, text="图像特效处理工具").pack(pady=5, anchor='w')
+        
+        # 输入输出设置
+        top_frame = ttk.Frame(frame)
+        top_frame.pack(fill='x', pady=5)
+        
+        in_frame = ttk.Frame(top_frame)
+        in_frame.pack(fill='x', pady=5)
+        ttk.Label(in_frame, text="图像文件:", width=10).pack(side='left', anchor='w')
+        self.effects_input_entry = ttk.Entry(in_frame)
+        self.effects_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(in_frame, text="选择...", command=self.select_effects_input).pack(side='left')
+        
+        out_frame = ttk.Frame(top_frame)
+        out_frame.pack(fill='x', pady=5)
+        ttk.Label(out_frame, text="输出文件:", width=10).pack(side='left', anchor='w')
+        self.effects_output_entry = ttk.Entry(out_frame)
+        self.effects_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(out_frame, text="保存为...", command=self.select_effects_output).pack(side='left')
+        
+        # 效果选择
+        effect_frame = ttk.Frame(top_frame)
+        effect_frame.pack(fill='x', pady=5)
+        ttk.Label(effect_frame, text="效果类型:", width=10).pack(side='left', anchor='w')
+        self.effects_type = ttk.Combobox(effect_frame, values=[
+            "复古效果", "卡通效果", "铅笔素描", "油画效果", "HDR效果", "霓虹效果", "像素艺术", "深度图"
+        ], state="readonly", width=20)
+        self.effects_type.set("复古效果")
+        self.effects_type.pack(side='left', padx=5)
+        
+        # 效果参数
+        param_frame = ttk.Frame(top_frame)
+        param_frame.pack(fill='x', pady=5)
+        ttk.Label(param_frame, text="强度/参数:", width=10).pack(side='left', anchor='w')
+        self.effects_param = ttk.Entry(param_frame, width=10)
+        self.effects_param.insert(0, "0.7")
+        self.effects_param.pack(side='left', padx=5)
+        
+        # 开始按钮
+        self.effects_btn = ttk.Button(top_frame, text="应用效果", command=self.start_image_effect)
+        self.effects_btn.pack(pady=10)
+        
+        # 状态栏
+        self.effects_status = ttk.Label(frame, text="就绪...")
+        self.effects_status.pack(anchor='w', pady=(10, 0))
+    
+    # --- 11. 文件分析标签页 ---
+    def create_analyzer_tab(self):
+        frame = self.analyzer_tab
+        
+        ttk.Label(frame, text="文件信息分析工具").pack(pady=5, anchor='w')
+        
+        # 文件选择
+        list_frame = ttk.Frame(frame)
+        list_frame.pack(fill='both', expand=True, pady=5)
+        
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL)
+        self.analyzer_listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=10, yscrollcommand=scrollbar.set)
+        scrollbar.config(command=self.analyzer_listbox.yview)
+        
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.analyzer_listbox.pack(side=tk.LEFT, fill='both', expand=True)
+        
+        # 按钮区域
+        btn_frame = ttk.Frame(frame)
+        btn_frame.pack(fill='x', pady=5)
+        ttk.Button(btn_frame, text="添加文件", command=self.add_analyzer_files).pack(side='left', padx=(0, 5))
+        ttk.Button(btn_frame, text="清空列表", command=lambda: self.analyzer_listbox.delete(0, tk.END)).pack(side='left', padx=5)
+        
+        # 分析选项
+        options_frame = ttk.LabelFrame(frame, text="分析选项", padding="10")
+        options_frame.pack(fill='x', pady=10)
+        
+        self.analyzer_show_details = tk.BooleanVar(value=True)
+        ttk.Checkbutton(options_frame, text="显示详细信息", variable=self.analyzer_show_details).pack(anchor='w')
+        
+        self.analyzer_generate_report = tk.BooleanVar(value=False)
+        ttk.Checkbutton(options_frame, text="生成分析报告", variable=self.analyzer_generate_report).pack(anchor='w')
+        
+        report_frame = ttk.Frame(options_frame)
+        report_frame.pack(fill='x', pady=5)
+        ttk.Label(report_frame, text="报告文件:").pack(side='left')
+        self.analyzer_report_entry = ttk.Entry(report_frame)
+        self.analyzer_report_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(report_frame, text="选择...", command=self.select_analyzer_report).pack(side='left')
+        
+        # 分析按钮
+        self.analyzer_btn = ttk.Button(frame, text="开始分析", command=self.start_file_analysis)
+        self.analyzer_btn.pack(pady=10)
+        
+        # 状态栏
+        self.analyzer_status = ttk.Label(frame, text="就绪...")
+        self.analyzer_status.pack(anchor='w', pady=(10, 0))
 
 
 if __name__ == "__main__":
