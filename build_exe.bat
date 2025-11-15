@@ -12,7 +12,7 @@ echo This may take a few minutes.
 :: --icon: 指定图标 (如果 assets/icon.ico 存在)
 :: src/main_gui.py: 你的主程序入口
 
-pyinstaller --onefile --windowed --name=convertTools --icon=assets/icon.ico src/main_gui.py
+pyinstaller --onefile --windowed --name=convertTools src/main_gui.py
 
 echo.
 echo ========================================================

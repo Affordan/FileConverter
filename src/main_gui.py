@@ -11,16 +11,21 @@ except ImportError:
     print("错误：未找到 Pillow 库。请运行 'pip install Pillow'")
     exit(1)
 
-# 导入 cv2 - 移到 main 块中，确保在 Pillow 之后
-# import cv2 
+# 导入 cv2 (OpenCV)
+try:
+    import cv2
+except ImportError:
+    print("错误：未找到 OpenCV 库。请运行 'pip install opencv-python'")
+    exit(1)
 
 # 导入我们的功能模块
 try:
-    from modules import pptx_module, word_module, image_module, video_fingerprint
+    from modules import pptx_module, word_module, image_module, video_fingerprint, pdf_tools, audio_module, batch_rename, text_module
     from utils.com_interface import OfficeApp
+    from gui_callbacks import setup_callbacks
 except ImportError:
-    print("错误：无法导入 'modules' 或 'utils'。")
-    print("请确保 main_gui.py 位于 'src' 文件夹中，并且 'src' 包含 'modules' 和 'utils' 子文件夹。")
+    print("错误：无法导入 'modules'、'utils' 或 'gui_callbacks'。")
+    print("请确保 main_gui.py 位于 'src' 文件夹中，并且 'src' 包含 'modules'、'utils' 和 'gui_callbacks' 文件。")
     exit(1)
 
 
@@ -36,6 +41,8 @@ class ConvertToolsApp(tk.Tk):
         # 用于限制预览更新频率
         self._last_preview_update = 0 
         
+        # 设置回调函数（必须在创建标签页之前）
+        setup_callbacks(self)
         self.create_widgets()
 
     def create_widgets(self):
@@ -60,6 +67,26 @@ class ConvertToolsApp(tk.Tk):
         self.video_tab = ttk.Frame(self.notebook, padding="10")
         self.notebook.add(self.video_tab, text='电影指纹')
         self.create_video_tab()
+        
+        # 4. PDF工具标签页
+        self.pdf_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.pdf_tab, text='PDF工具')
+        self.create_pdf_tab()
+        
+        # 5. 音频转换标签页
+        self.audio_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.audio_tab, text='音频转换')
+        self.create_audio_tab()
+        
+        # 6. 批量重命名标签页
+        self.rename_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.rename_tab, text='批量重命名')
+        self.create_rename_tab()
+        
+        # 7. 文本处理标签页
+        self.text_tab = ttk.Frame(self.notebook, padding="10")
+        self.notebook.add(self.text_tab, text='文本处理')
+        self.create_text_tab()
         
         self.notebook.pack(expand=True, fill='both', padx=5, pady=5)
         
@@ -373,7 +400,7 @@ class ConvertToolsApp(tk.Tk):
         
         # 重置预览窗口和状态
         self.video_status.config(text="正在启动...") # <-- 新增
-        self.video_preview_label.config(image=None, text="正在启动...")
+        self.video_preview_label.config(image="", text="正在启动...")
         self._preview_photo = None # 清除旧照片
         
         threading.Thread(
@@ -400,7 +427,7 @@ class ConvertToolsApp(tk.Tk):
             self.video_convert_btn.config(state="normal", text="开始生成指纹")
             self.video_progress['value'] = 0
             # 任务结束，清空预览
-            self.video_preview_label.config(image=None, text="实时预览")
+            self.video_preview_label.config(image="", text="实时预览")
             self._preview_photo = None
             if "e" not in locals(): # 如果没有发生异常
                 self.video_status.config(text="就绪...") # 重置状态
@@ -459,6 +486,326 @@ class ConvertToolsApp(tk.Tk):
                 self._last_preview_update = now
                 # 'after' 会在主线程中调用 _update_preview_image_on_main_thread
                 self.after(0, self._update_preview_image_on_main_thread, frame)
+
+    # --- 4. PDF工具标签页 ---
+    def create_pdf_tab(self):
+        frame = self.pdf_tab
+        
+        # 创建子标签页
+        pdf_notebook = ttk.Notebook(frame)
+        
+        # PDF合并子标签页
+        merge_frame = ttk.Frame(pdf_notebook, padding="10")
+        pdf_notebook.add(merge_frame, text='PDF合并')
+        
+        ttk.Label(merge_frame, text="选择要合并的PDF文件:").pack(anchor='w', pady=5)
+        
+        list_frame = ttk.Frame(merge_frame)
+        list_frame.pack(fill='both', expand=True, pady=5)
+        
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL)
+        self.pdf_merge_listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=10, yscrollcommand=scrollbar.set)
+        scrollbar.config(command=self.pdf_merge_listbox.yview)
+        
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.pdf_merge_listbox.pack(side=tk.LEFT, fill='both', expand=True)
+        
+        btn_frame = ttk.Frame(merge_frame)
+        btn_frame.pack(fill='x', pady=5)
+        ttk.Button(btn_frame, text="添加PDF", command=self.add_pdf_merge_files).pack(side='left', padx=(0, 5))
+        ttk.Button(btn_frame, text="清空列表", command=lambda: self.pdf_merge_listbox.delete(0, tk.END)).pack(side='left', padx=5)
+        ttk.Button(btn_frame, text="上移", command=lambda: self.move_pdf_item(-1)).pack(side='left', padx=5)
+        ttk.Button(btn_frame, text="下移", command=lambda: self.move_pdf_item(1)).pack(side='left', padx=5)
+        
+        ttk.Button(btn_frame, text="选择输出路径", command=self.select_pdf_merge_output).pack(side='right', padx=5)
+        
+        self.pdf_merge_btn = ttk.Button(btn_frame, text="开始合并", command=self.start_pdf_merge)
+        self.pdf_merge_btn.pack(side='right', padx=5)
+        
+        self.pdf_merge_status = ttk.Label(merge_frame, text="就绪...")
+        self.pdf_merge_status.pack(anchor='w', pady=(10, 0))
+        
+        # PDF分割子标签页
+        split_frame = ttk.Frame(pdf_notebook, padding="10")
+        pdf_notebook.add(split_frame, text='PDF分割')
+        
+        ttk.Label(split_frame, text="选择要分割的PDF文件:").pack(anchor='w', pady=5)
+        
+        input_frame = ttk.Frame(split_frame)
+        input_frame.pack(fill='x', pady=5)
+        ttk.Label(input_frame, text="输入文件:").pack(side='left')
+        self.pdf_split_entry = ttk.Entry(input_frame)
+        self.pdf_split_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(input_frame, text="选择...", command=self.select_pdf_split_input).pack(side='left')
+        
+        output_frame = ttk.Frame(split_frame)
+        output_frame.pack(fill='x', pady=5)
+        ttk.Label(output_frame, text="输出目录:").pack(side='left')
+        self.pdf_split_output_entry = ttk.Entry(output_frame)
+        self.pdf_split_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(output_frame, text="选择...", command=self.select_pdf_split_output).pack(side='left')
+        
+        split_options_frame = ttk.Frame(split_frame)
+        split_options_frame.pack(fill='x', pady=5)
+        ttk.Label(split_options_frame, text="分割方式:").pack(side='left')
+        self.pdf_split_type = ttk.Combobox(split_options_frame, values=["按页数分割", "按章节分割"], state="readonly", width=15)
+        self.pdf_split_type.set("按页数分割")
+        self.pdf_split_type.pack(side='left', padx=5)
+        
+        ttk.Label(split_options_frame, text="分割值:").pack(side='left', padx=(10, 0))
+        self.pdf_split_value = ttk.Entry(split_options_frame, width=10)
+        self.pdf_split_value.insert(0, "10")
+        self.pdf_split_value.pack(side='left', padx=5)
+        
+        self.pdf_split_btn = ttk.Button(split_frame, text="开始分割", command=self.start_pdf_split)
+        self.pdf_split_btn.pack(pady=10)
+        
+        self.pdf_split_status = ttk.Label(split_frame, text="就绪...")
+        self.pdf_split_status.pack(anchor='w', pady=(10, 0))
+        
+        # PDF加密解密子标签页
+        crypto_frame = ttk.Frame(pdf_notebook, padding="10")
+        pdf_notebook.add(crypto_frame, text='PDF加密/解密')
+        
+        ttk.Label(crypto_frame, text="选择PDF文件:").pack(anchor='w', pady=5)
+        
+        crypto_input_frame = ttk.Frame(crypto_frame)
+        crypto_input_frame.pack(fill='x', pady=5)
+        ttk.Label(crypto_input_frame, text="输入文件:").pack(side='left')
+        self.pdf_crypto_input_entry = ttk.Entry(crypto_input_frame)
+        self.pdf_crypto_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(crypto_input_frame, text="选择...", command=self.select_pdf_crypto_input).pack(side='left')
+        
+        crypto_output_frame = ttk.Frame(crypto_frame)
+        crypto_output_frame.pack(fill='x', pady=5)
+        ttk.Label(crypto_output_frame, text="输出文件:").pack(side='left')
+        self.pdf_crypto_output_entry = ttk.Entry(crypto_output_frame)
+        self.pdf_crypto_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(crypto_output_frame, text="保存为...", command=self.select_pdf_crypto_output).pack(side='left')
+        
+        crypto_password_frame = ttk.Frame(crypto_frame)
+        crypto_password_frame.pack(fill='x', pady=5)
+        ttk.Label(crypto_password_frame, text="密码:").pack(side='left')
+        self.pdf_crypto_password_entry = ttk.Entry(crypto_password_frame, show="*")
+        self.pdf_crypto_password_entry.pack(side='left', fill='x', expand=True, padx=5)
+        
+        crypto_btn_frame = ttk.Frame(crypto_frame)
+        crypto_btn_frame.pack(fill='x', pady=10)
+        self.pdf_encrypt_btn = ttk.Button(crypto_btn_frame, text="加密PDF", command=self.start_pdf_encrypt)
+        self.pdf_encrypt_btn.pack(side='left', padx=5)
+        self.pdf_decrypt_btn = ttk.Button(crypto_btn_frame, text="解密PDF", command=self.start_pdf_decrypt)
+        self.pdf_decrypt_btn.pack(side='left', padx=5)
+        
+        self.pdf_crypto_status = ttk.Label(crypto_frame, text="就绪...")
+        self.pdf_crypto_status.pack(anchor='w', pady=(10, 0))
+        
+        pdf_notebook.pack(expand=True, fill='both')
+
+    # --- 5. 音频转换标签页 ---
+    def create_audio_tab(self):
+        frame = self.audio_tab
+        
+        # 创建子标签页
+        audio_notebook = ttk.Notebook(frame)
+        
+        # 音频格式转换子标签页
+        convert_frame = ttk.Frame(audio_notebook, padding="10")
+        audio_notebook.add(convert_frame, text='格式转换')
+        
+        ttk.Label(convert_frame, text="选择音频文件:").pack(anchor='w', pady=5)
+        
+        audio_convert_input_frame = ttk.Frame(convert_frame)
+        audio_convert_input_frame.pack(fill='x', pady=5)
+        ttk.Label(audio_convert_input_frame, text="输入文件:").pack(side='left')
+        self.audio_convert_input_entry = ttk.Entry(audio_convert_input_frame)
+        self.audio_convert_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(audio_convert_input_frame, text="选择...", command=self.select_audio_convert_input).pack(side='left')
+        
+        audio_convert_output_frame = ttk.Frame(convert_frame)
+        audio_convert_output_frame.pack(fill='x', pady=5)
+        ttk.Label(audio_convert_output_frame, text="输出文件:").pack(side='left')
+        self.audio_convert_output_entry = ttk.Entry(audio_convert_output_frame)
+        self.audio_convert_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(audio_convert_output_frame, text="保存为...", command=self.select_audio_convert_output).pack(side='left')
+        
+        audio_convert_options_frame = ttk.Frame(convert_frame)
+        audio_convert_options_frame.pack(fill='x', pady=5)
+        ttk.Label(audio_convert_options_frame, text="输出格式:").pack(side='left')
+        self.audio_convert_format = ttk.Combobox(audio_convert_options_frame, values=["mp3", "wav", "flac", "aac", "ogg"], state="readonly", width=15)
+        self.audio_convert_format.set("mp3")
+        self.audio_convert_format.pack(side='left', padx=5)
+        
+        ttk.Label(audio_convert_options_frame, text="比特率:").pack(side='left', padx=(10, 0))
+        self.audio_convert_bitrate = ttk.Combobox(audio_convert_options_frame, values=["128k", "192k", "256k", "320k"], state="readonly", width=10)
+        self.audio_convert_bitrate.set("192k")
+        self.audio_convert_bitrate.pack(side='left', padx=5)
+        
+        self.audio_convert_btn = ttk.Button(convert_frame, text="开始转换", command=self.start_audio_convert)
+        self.audio_convert_btn.pack(pady=10)
+        
+        self.audio_convert_status = ttk.Label(convert_frame, text="就绪...")
+        self.audio_convert_status.pack(anchor='w', pady=(10, 0))
+        
+        # 音频提取子标签页
+        extract_frame = ttk.Frame(audio_notebook, padding="10")
+        audio_notebook.add(extract_frame, text='从视频提取音频')
+        
+        ttk.Label(extract_frame, text="选择视频文件:").pack(anchor='w', pady=5)
+        
+        audio_extract_input_frame = ttk.Frame(extract_frame)
+        audio_extract_input_frame.pack(fill='x', pady=5)
+        ttk.Label(audio_extract_input_frame, text="视频文件:").pack(side='left')
+        self.audio_extract_input_entry = ttk.Entry(audio_extract_input_frame)
+        self.audio_extract_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(audio_extract_input_frame, text="选择...", command=self.select_audio_extract_input).pack(side='left')
+        
+        audio_extract_output_frame = ttk.Frame(extract_frame)
+        audio_extract_output_frame.pack(fill='x', pady=5)
+        ttk.Label(audio_extract_output_frame, text="输出音频:").pack(side='left')
+        self.audio_extract_output_entry = ttk.Entry(audio_extract_output_frame)
+        self.audio_extract_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(audio_extract_output_frame, text="保存为...", command=self.select_audio_extract_output).pack(side='left')
+        
+        audio_extract_options_frame = ttk.Frame(extract_frame)
+        audio_extract_options_frame.pack(fill='x', pady=5)
+        ttk.Label(audio_extract_options_frame, text="输出格式:").pack(side='left')
+        self.audio_extract_format = ttk.Combobox(audio_extract_options_frame, values=["mp3", "wav", "aac"], state="readonly", width=15)
+        self.audio_extract_format.set("mp3")
+        self.audio_extract_format.pack(side='left', padx=5)
+        
+        self.audio_extract_btn = ttk.Button(extract_frame, text="开始提取", command=self.start_audio_extract)
+        self.audio_extract_btn.pack(pady=10)
+        
+        self.audio_extract_status = ttk.Label(extract_frame, text="就绪...")
+        self.audio_extract_status.pack(anchor='w', pady=(10, 0))
+        
+        audio_notebook.pack(expand=True, fill='both')
+
+    # --- 6. 批量重命名标签页 ---
+    def create_rename_tab(self):
+        frame = self.rename_tab
+        
+        ttk.Label(frame, text="选择要重命名的文件:").pack(anchor='w', pady=5)
+        
+        list_frame = ttk.Frame(frame)
+        list_frame.pack(fill='both', expand=True, pady=5)
+        
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL)
+        self.rename_files_listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=10, yscrollcommand=scrollbar.set)
+        scrollbar.config(command=self.rename_files_listbox.yview)
+        
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.rename_files_listbox.pack(side=tk.LEFT, fill='both', expand=True)
+        
+        btn_frame = ttk.Frame(frame)
+        btn_frame.pack(fill='x', pady=5)
+        ttk.Button(btn_frame, text="添加文件", command=self.add_rename_files).pack(side='left', padx=(0, 5))
+        ttk.Button(btn_frame, text="清空列表", command=lambda: self.rename_files_listbox.delete(0, tk.END)).pack(side='left', padx=5)
+        
+        # 重命名选项
+        options_frame = ttk.LabelFrame(frame, text="重命名选项", padding="10")
+        options_frame.pack(fill='x', pady=10)
+        
+        pattern_frame = ttk.Frame(options_frame)
+        pattern_frame.pack(fill='x', pady=5)
+        ttk.Label(pattern_frame, text="命名模式:").pack(side='left')
+        self.rename_pattern_entry = ttk.Entry(pattern_frame)
+        self.rename_pattern_entry.pack(side='left', fill='x', expand=True, padx=5)
+        self.rename_pattern_entry.insert(0, "文件_{n}")
+        ttk.Label(pattern_frame, text="(使用{n}为序号,{name}为原名,{date}为日期)").pack(side='left', padx=5)
+        
+        start_num_frame = ttk.Frame(options_frame)
+        start_num_frame.pack(fill='x', pady=5)
+        ttk.Label(start_num_frame, text="起始序号:").pack(side='left')
+        self.rename_start_num = ttk.Entry(start_num_frame, width=10)
+        self.rename_start_num.insert(0, "1")
+        self.rename_start_num.pack(side='left', padx=5)
+        
+        # 操作按钮
+        action_frame = ttk.Frame(frame)
+        action_frame.pack(fill='x', pady=10)
+        ttk.Button(action_frame, text="预览重命名", command=self.preview_rename).pack(side='left', padx=5)
+        self.rename_btn = ttk.Button(action_frame, text="执行重命名", command=self.start_batch_rename)
+        self.rename_btn.pack(side='left', padx=5)
+        
+        self.rename_status = ttk.Label(frame, text="就绪...")
+        self.rename_status.pack(anchor='w', pady=(10, 0))
+
+    # --- 7. 文本处理标签页 ---
+    def create_text_tab(self):
+        frame = self.text_tab
+        
+        # 创建子标签页
+        text_notebook = ttk.Notebook(frame)
+        
+        # 编码转换子标签页
+        encoding_frame = ttk.Frame(text_notebook, padding="10")
+        text_notebook.add(encoding_frame, text='编码转换')
+        
+        ttk.Label(encoding_frame, text="选择文本文件:").pack(anchor='w', pady=5)
+        
+        text_encoding_input_frame = ttk.Frame(encoding_frame)
+        text_encoding_input_frame.pack(fill='x', pady=5)
+        ttk.Label(text_encoding_input_frame, text="输入文件:").pack(side='left')
+        self.text_encoding_input_entry = ttk.Entry(text_encoding_input_frame)
+        self.text_encoding_input_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(text_encoding_input_frame, text="选择...", command=self.select_text_encoding_input).pack(side='left')
+        
+        text_encoding_output_frame = ttk.Frame(encoding_frame)
+        text_encoding_output_frame.pack(fill='x', pady=5)
+        ttk.Label(text_encoding_output_frame, text="输出文件:").pack(side='left')
+        self.text_encoding_output_entry = ttk.Entry(text_encoding_output_frame)
+        self.text_encoding_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(text_encoding_output_frame, text="保存为...", command=self.select_text_encoding_output).pack(side='left')
+        
+        text_encoding_options_frame = ttk.Frame(encoding_frame)
+        text_encoding_options_frame.pack(fill='x', pady=5)
+        ttk.Label(text_encoding_options_frame, text="目标编码:").pack(side='left')
+        self.text_encoding_target = ttk.Combobox(text_encoding_options_frame, values=["utf-8", "gbk", "gb2312", "big5"], state="readonly", width=15)
+        self.text_encoding_target.set("utf-8")
+        self.text_encoding_target.pack(side='left', padx=5)
+        
+        self.text_encoding_btn = ttk.Button(encoding_frame, text="开始转换", command=self.start_text_encoding)
+        self.text_encoding_btn.pack(pady=10)
+        
+        self.text_encoding_status = ttk.Label(encoding_frame, text="就绪...")
+        self.text_encoding_status.pack(anchor='w', pady=(10, 0))
+        
+        # 文本合并子标签页
+        merge_frame = ttk.Frame(text_notebook, padding="10")
+        text_notebook.add(merge_frame, text='文本合并')
+        
+        ttk.Label(merge_frame, text="选择要合并的文本文件:").pack(anchor='w', pady=5)
+        
+        text_merge_list_frame = ttk.Frame(merge_frame)
+        text_merge_list_frame.pack(fill='both', expand=True, pady=5)
+        
+        text_merge_scrollbar = ttk.Scrollbar(text_merge_list_frame, orient=tk.VERTICAL)
+        self.text_merge_listbox = tk.Listbox(text_merge_list_frame, selectmode=tk.EXTENDED, height=10, yscrollcommand=text_merge_scrollbar.set)
+        text_merge_scrollbar.config(command=self.text_merge_listbox.yview)
+        
+        text_merge_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.text_merge_listbox.pack(side=tk.LEFT, fill='both', expand=True)
+        
+        text_merge_btn_frame = ttk.Frame(merge_frame)
+        text_merge_btn_frame.pack(fill='x', pady=5)
+        ttk.Button(text_merge_btn_frame, text="添加文件", command=self.add_text_merge_files).pack(side='left', padx=(0, 5))
+        ttk.Button(text_merge_btn_frame, text="清空列表", command=lambda: self.text_merge_listbox.delete(0, tk.END)).pack(side='left', padx=5)
+        
+        text_merge_output_frame = ttk.Frame(merge_frame)
+        text_merge_output_frame.pack(fill='x', pady=5)
+        ttk.Label(text_merge_output_frame, text="输出文件:").pack(side='left')
+        self.text_merge_output_entry = ttk.Entry(text_merge_output_frame)
+        self.text_merge_output_entry.pack(side='left', fill='x', expand=True, padx=5)
+        ttk.Button(text_merge_output_frame, text="保存为...", command=self.select_text_merge_output).pack(side='left')
+        
+        self.text_merge_btn = ttk.Button(merge_frame, text="开始合并", command=self.start_text_merge)
+        self.text_merge_btn.pack(pady=10)
+        
+        self.text_merge_status = ttk.Label(merge_frame, text="就绪...")
+        self.text_merge_status.pack(anchor='w', pady=(10, 0))
+        
+        text_notebook.pack(expand=True, fill='both')
 
 
 if __name__ == "__main__":

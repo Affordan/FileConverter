@@ -7,3 +7,9 @@ Pillow
 opencv-python
 # 进度条展示 (可选，在打包时PyInstaller会包含)
 tqdm
+# PDF处理
+PyPDF2
+# 音频处理
+pydub
+# 文本编码检测
+chardet
