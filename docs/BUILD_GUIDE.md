@@ -12,10 +12,12 @@
 
 ### 系统要求
 - Windows 10/11 操作系统
-- Python 3.7+ 环境
+- Python 3.7+ 环境 或 Conda 环境
 - 管理员权限（用于安装依赖和打包）
 
 ### 必需软件
+
+#### 标准Python环境
 ```bash
 # 安装 PyInstaller
 pip install pyinstaller
@@ -24,19 +26,53 @@ pip install pyinstaller
 pip install -r requirements.txt
 ```
 
+#### Conda环境
+```bash
+# 安装 Anaconda 或 Miniconda
+# 下载地址：https://docs.conda.io/en/latest/miniconda.html
+
+# 创建新环境（可选）
+conda create -n 11_udev python=3.12
+
+# 激活环境
+conda activate 11_udev
+
+# 安装依赖
+pip install -r requirements.txt
+```
+
+### Conda环境配置
+- **推荐环境名**: `11_udev`
+- **Python版本**: 3.12+ (当前环境使用3.14.0)
+- **包管理**: 使用pip安装项目依赖
+- **激活命令**: `conda activate 11_udev`
+
 ## 🔧 快速封装
 
 ### 方法一：使用批处理脚本（推荐）
 
+#### 标准Python环境
 1. **运行封装脚本**
    ```bash
    build_exe.bat
    ```
 
 2. **等待完成**
-   - 脚本会自动安装依赖
+   - 脚本会自动检查Python环境
+   - 安装项目依赖
    - 执行 PyInstaller 打包
    - 生成的 exe 文件位于 `dist/` 目录
+
+#### Conda环境（11_udev）
+脚本已内置Conda环境支持，会自动：
+1. 检查Conda是否安装
+2. 激活 `11_udev` 环境
+3. 在该环境中执行封装
+
+**注意**：如果使用其他Conda环境，请修改脚本中的环境名称：
+```batch
+conda activate your_env_name
+```
 
 ### 方法二：手动封装
 
@@ -93,7 +129,35 @@ pyinstaller --onefile --windowed --name=convertTools --paths=src src/main_gui.py
 
 ## 🔍 常见问题解决
 
-### 1. 打包失败 - 缺少模块
+### 1. Conda环境相关问题
+
+#### 问题：无法激活Conda环境
+**错误信息**: `错误：无法激活 11_udev 环境`
+
+**解决方案**:
+```bash
+# 检查可用环境
+conda env list
+
+# 如果环境不存在，创建新环境
+conda create -n 11_udev python=3.12
+
+# 激活环境
+conda activate 11_udev
+
+# 安装项目依赖
+pip install -r requirements.txt
+```
+
+#### 问题：Conda未找到
+**错误信息**: `错误：未找到 Conda`
+
+**解决方案**:
+1. 确保已安装 Anaconda 或 Miniconda
+2. 将 Conda 添加到系统 PATH
+3. 重新启动命令行窗口
+
+### 2. 打包失败 - 缺少模块
 
 **问题**: `ModuleNotFoundError: No module named 'xxx'`
 
